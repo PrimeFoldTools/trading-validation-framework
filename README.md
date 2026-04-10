@@ -1,190 +1,154 @@
-# Trading Validation Framework
+# PrimeFold Trading Validation Framework
 
-**Professional-grade validation for trading strategies. Don't trust your backtest until it survives these tests.**
+A rigorous, multi-layered validation methodology for systematic trading strategies. This repository documents the statistical and adversarial testing framework used to separate real trading edges from curve-fit noise.
 
-Most retail traders backtest a strategy, see a good profit factor, and start trading. That's how you lose money. A backtest only proves your strategy worked on data it was designed on. This framework proves it works on data it's *never seen*.
-
-Built by [PrimeFold Trading](https://primefold.tools) — the methodology behind 2.3M+ backtests across 3,000 assets.
+**This is a methodology repository.** It contains no proprietary strategy code, no edge data, and no signal implementations. Its purpose is to make PrimeFold's validation process transparent and auditable.
 
 ---
 
-## The Problem
+## Scale
 
-A strategy with PF 2.5 on your backtest might have PF 0.8 on data it hasn't seen. That's curve-fitting — and it's the #1 killer of retail trading accounts.
-
-**Signs your strategy is curve-fit:**
-- It only works on one asset or timeframe
-- Changing a parameter by 10% kills it
-- It hasn't been tested on data from a different time period
-- You optimized it and tested it on the same data
-- It doesn't survive realistic transaction costs
-
-## The Solution: 7-Layer Validation
-
-This framework implements 7 independent tests. A strategy must pass ALL of them before you risk real money.
-
-### Layer 1: Out-of-Sample Split (70/30)
-Train on the first 70% of data. Test on the last 30% — once, at the very end, no peeking. If OOS profit factor drops below 1.0, your strategy is curve-fit.
-
-**Pass criteria:** OOS PF > 1.0 AND OOS/IS ratio > 50%
-
-### Layer 2: Walk-Forward Efficiency
-Split data into 5 rolling windows. Train on each, test on the next. Measures consistency across different time periods.
-
-**Pass criteria:** WFE ratio > 50% (OOS profit is at least half of IS profit)
-
-### Layer 3: Monte Carlo Permutation
-Shuffle your trade sequence 10,000 times. If your actual PF is in the top 5% of random orderings, the edge is real — not luck.
-
-**Pass criteria:** p-value < 0.05 (95th percentile or better)
-
-### Layer 4: Bootstrap Confidence Intervals
-Resample trades with replacement 5,000 times. Get the 95% confidence interval on your PF. If the lower bound is below 1.0, you can't be confident the edge exists.
-
-**Pass criteria:** 95% CI lower bound > 1.0
-
-### Layer 5: Double Friction Stress Test
-Double your expected commissions and add slippage. Is the strategy still profitable? If a small increase in costs kills your edge, the edge is too thin to trade.
-
-**Pass criteria:** PF > 1.0 at 2x normal friction
-
-### Layer 6: Regime Segmentation
-Split your trades by market regime (bull, bear, crisis, normal). Does the strategy work in all conditions, or only one? A strategy that only works in bull markets will destroy you in a bear market.
-
-**Output:** PF per regime. Know where your edge lives and where it dies.
-
-### Layer 7: Parameter Stability (Plateau Test)
-Shift your main parameters by ±10-20%. Does performance remain stable? If you're standing on a "spike" (one magic number works, neighbors don't), you're overfit. You want a "plateau" (many nearby settings work).
-
-**Pass criteria:** Adjacent parameter values remain profitable
+| Dimension | Value |
+|---|---|
+| Strategies tested | 50 |
+| Assets tested | ~3,000 (equities, ETFs, crypto, commodities, treasuries) |
+| Timeframes | 11 (4h through monthly) |
+| Total backtests executed | ~3.76 million |
+| Transaction cost model | Per-asset-class realistic friction |
+| Entry model | Next-bar open (no same-bar look-ahead) |
 
 ---
 
-## Quick Start
+## Tier Hierarchy
 
-```python
-from validation import validate_strategy
+Edges are promoted through progressively stricter filters. Each tier is a strict subset of the one above it.
 
-results = validate_strategy(
-    signal_fn=your_signal_function,
-    data=your_ohlcv_data,
-    symbol="SPY",
-    timeframe="1d",
-    commission_pct=0.1,
-)
+| Tier | Description |
+|---|---|
+| **Raw iron** | Survives realistic friction at 0.20% slippage. Profit factor >= 1.5, trades >= 10. |
+| **Quality iron** | + trades >= 20, 1.5 <= PF <= 10 (caps outlier artifacts) |
+| **Tradeable iron** | + confirmed tradeable on live brokers + average daily volume thresholds |
+| **Slippage survivors** | + survives per-asset-class slippage model |
+| **Active (non-decayed)** | + recent performance >= 30% of early performance (decay filter) |
+| **Tier A** | + passes 3 or more formal statistical tests (Monte Carlo, walk-forward, stress) |
+| **Grade A** | Top 0.1% by composite scoring (score at practical ceiling) |
+| **Deployable specs** | Tier A + R-multiple >= 2.5 + max consecutive losses <= 5 + 6-50 trades/year |
 
-print(results['grade'])       # A, B, C, D, or F
-print(results['oos_pf'])      # Out-of-sample profit factor
-print(results['survives_friction'])  # True/False
-print(results['regime_pf'])   # PF per market regime
-```
+At each stage, the majority of candidates are rejected. The framework is designed to be conservative: false negatives (rejecting real edges) are tolerable; false positives (promoting noise) are not.
 
 ---
 
-## Installation
+## Statistical Validation Suite
 
-```bash
-pip install trading-validation-framework
-# or
-git clone https://github.com/PrimeFoldTools/trading-validation-framework
-cd trading-validation-framework
-pip install -e .
-```
+Each test is described in detail in [`methodology/VALIDATION_SUITE.md`](methodology/VALIDATION_SUITE.md).
 
-## Requirements
+### Core Tests
 
-- Python 3.9+
-- pandas, numpy
-- No proprietary data required — works with any OHLCV DataFrame
+| Test | Method | Configuration |
+|---|---|---|
+| **Monte Carlo permutation** | Vectorized sign-flip null (coin-flip v3) | 10,000 simulations |
+| **Bootstrap** | Resample actual trade P&L with replacement | 10,000 resamples |
+| **Walk-forward consistency** | Rolling window train/test | Consistency threshold: 0.80 |
+| **Deflated Sharpe Ratio** | Adjusts for multiple testing | n_strategies capped at actual primitive count |
+| **Stress tests** | Parameter perturbation, regime exclusion, asset split | +/-20% on all parameters |
 
----
+### Adversarial Baselines
 
-## What This Framework Does NOT Do
+Real edges are compared against three null distributions:
 
-- **Does not generate signals.** Bring your own strategy.
-- **Does not guarantee profits.** It tells you if your strategy is probably curve-fit.
-- **Does not replace forward testing.** Validation is necessary but not sufficient. Paper trade for 1-3 months after passing all 7 layers.
-- **Does not include our proprietary primitives or data.** This is the methodology, not the edge.
+- **Random entry:** Uniform random signal generation
+- **Shuffled signal:** Preserve signal count, randomize timing
+- **Inverted signal:** Flip every long to short and vice versa
 
----
+**Result: 6-22x signal-to-noise ratio.** Real edges outperform all three baselines by a factor of 6 to 22, depending on the strategy family.
 
-## The Validation Checklist
+### Curvefit Validation
 
-Before risking real money, your strategy should:
+- 80/20 out-of-sample split
+- Double friction stress test (2x transaction costs)
+- Walk-forward efficiency measurement
+- **Result:** 27 of 35 testable strategies pass all three criteria.
 
-- [ ] Pass 70/30 OOS split (PF > 1.0)
-- [ ] Walk-forward efficiency > 50%
-- [ ] Monte Carlo p-value < 0.05
-- [ ] Bootstrap CI lower bound > 1.0
-- [ ] Survive double friction
-- [ ] Have positive PF in at least 2 of 4 regimes
-- [ ] Parameters on a plateau, not a spike
-- [ ] Forward tested for 30+ trades (paper or small size)
+### Held-Out Asset Universe
 
-**If your strategy can't pass this checklist, don't trade it.** Find out in a backtest, not with your savings.
+Strategies are validated on a held-out 20% of the asset universe that was never used during development. Walk-forward efficiency on the held-out set must exceed 0.80.
 
 ---
 
-## Methodology Details
+## Strategy Families
 
-### Regime Classification
-We classify each bar into one of four regimes based on the SPY benchmark:
-- **BULL:** 20-day return > 2%
-- **BEAR:** 20-day return < -2%
-- **CRISIS:** 20-day volatility in top 10th percentile
-- **NORMAL:** Everything else
+PrimeFold organizes strategies into 7 mechanistic families. See [`methodology/FAMILY_TAXONOMY.md`](methodology/FAMILY_TAXONOMY.md) for details.
 
-Your strategy's trades are then categorized by which regime they entered in, and PF is computed per regime.
+| Family | What It Captures |
+|---|---|
+| MeanReversion | Overextension and snap-back dynamics |
+| TrendContinuation | Sustained directional momentum |
+| Breakout | Range compression followed by expansion |
+| LiquidityVolume | Volume anomalies, institutional footprints |
+| PrecisionEntry | Price structure (gaps, supply/demand, retracement) |
+| RegimeContext | Macro environment, trend strength, volatility regime |
+| Forecasting | Divergence, cycles, embedded state models |
 
-### Composite Grading
-Each test contributes to a composite score (0-100):
-- Monte Carlo significance: 0-25 points
-- Bootstrap stability: 0-20 points
-- Walk-forward consistency: 0-20 points
-- Drawdown manageability: 0-15 points
-- Stress survival: 0-20 points
-
-Grades:
-- **A (85+):** Institutional-grade. Trade with confidence.
-- **B (70-84):** Strong. Trade with standard sizing.
-- **C (55-69):** Moderate. Trade small, monitor closely.
-- **D (40-54):** Weak. Do not trade live.
-- **F (<40):** Failed. Strategy is likely curve-fit.
+**Herfindahl concentration index: 0.1491** — effectively equal distribution across all 7 families. No single family dominates the validated edge set.
 
 ---
 
-## Additional Tests (Advanced)
+## Regime Classification
 
-### Ablation Testing
-If your strategy uses multiple filters, test each filter's marginal contribution by removing one at a time. If removing a filter doesn't change performance, that filter is doing nothing. If removing a filter destroys performance, your edge depends on one fragile rule.
+Market regime is measured using a strict classifier. See [`methodology/REGIME_CLASSIFICATION.md`](methodology/REGIME_CLASSIFICATION.md).
 
-### Turnover Analysis
-Count trades per year. High-frequency strategies (50+ trades/year) are more sensitive to transaction costs. Low-frequency strategies (3-5 trades/year) need longer validation periods.
+| Regime | Allocation |
+|---|---|
+| BULL | 24% |
+| BEAR | 26% |
+| RANGE | 9% |
+| TRANSITION | 42% |
 
-### Liquidity Filtering
-Not every edge is tradeable. Check that the asset has sufficient daily volume to execute your position size without moving the market. Our framework classifies assets into HIGH (>$10M/day), MEDIUM (>$1M/day), LOW (>$100K/day), and MICRO (<$100K/day) tiers with appropriate slippage adjustments.
-
-### Portfolio Correlation
-If you're running multiple strategies, check that their returns are uncorrelated. Five strategies that all lose money on the same days is one strategy, not five.
-
----
-
-## Background
-
-This framework was developed during the construction of PrimeFold Trading's research infrastructure. We tested 27 signal primitives across 3,000 assets and 10 timeframes. Only 7 of 27 primitives passed out-of-sample validation. Only 1 survived double friction as a standalone signal.
-
-The gap between "looks good in backtest" and "actually works" is enormous. This framework exists to measure that gap honestly.
+BULL and BEAR are nearly equal (~25% each), confirming the engine is not biased toward bull markets.
 
 ---
 
-## Contributing
+## Cost Model
 
-PRs welcome. If you have a validation test we're missing, open an issue.
+Transaction costs are modeled per asset class with realistic defaults. See [`methodology/COST_MODEL.md`](methodology/COST_MODEL.md).
+
+- Stocks: 0.04% round-trip
+- Crypto: 0.29-0.65% round-trip (exchange-dependent)
+- Next-bar entry with slippage baked into execution price
+- ATR-based stops and targets using Wilder's RMA
+- 200-bar warmup period excluded from statistics
+
+---
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| [`methodology/VALIDATION_SUITE.md`](methodology/VALIDATION_SUITE.md) | Detailed description of each statistical test |
+| [`methodology/COST_MODEL.md`](methodology/COST_MODEL.md) | Transaction cost modeling methodology |
+| [`methodology/REGIME_CLASSIFICATION.md`](methodology/REGIME_CLASSIFICATION.md) | Regime measurement and classification |
+| [`methodology/FAMILY_TAXONOMY.md`](methodology/FAMILY_TAXONOMY.md) | Strategy family definitions and balance metrics |
+| [`LOCKED.md`](LOCKED.md) | v1.0 data layer specification (sanitized) |
+
+---
+
+## Links
+
+- **Website:** [primefold.tools](https://primefold.tools)
+- **Organization:** [github.com/PrimeFoldTools](https://github.com/PrimeFoldTools)
+
+---
+
+## Disclaimer
+
+PrimeFold's edge data is generated by historical backtests with realistic per-asset-class transaction costs, walk-forward validation, Monte Carlo permutation, deflated Sharpe ratio, stress testing, and adversarial baselines (random, shuffled, inverted). **Past performance is not indicative of future results.** Edges decay; all datasets capture a point-in-time snapshot. PrimeFold does not provide investment advice. Trading involves substantial risk of loss. Use only risk capital. Verify any edge against your own broker, instrument availability, and live conditions before deploying capital.
+
+---
 
 ## License
 
-MIT — use it, share it, improve it. The more people validate their strategies properly, the fewer blow up their accounts.
+MIT. See [LICENSE](LICENSE).
 
 ---
 
-*Built by [PrimeFold Trading](https://primefold.tools) — Tools that think. Systems that scale. Decisions that compound.*
+*Built by [PrimeFold Trading](https://primefold.tools)*
