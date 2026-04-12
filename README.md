@@ -11,9 +11,9 @@ A rigorous, multi-layered validation methodology for systematic trading strategi
 | Dimension | Value |
 |---|---|
 | Strategies tested | 50 |
-| Assets tested | ~3,000 (equities, ETFs, crypto, commodities, treasuries) |
-| Timeframes | 11 (4h through monthly) |
-| Total backtests executed | ~3.76 million |
+| Assets tested | 3,025 (equities, ETFs, crypto, commodities, treasuries) |
+| Timeframes | 7 |
+| Total backtests executed | ~5.1 million |
 | Transaction cost model | Per-asset-class realistic friction |
 | Entry model | Next-bar open (no same-bar look-ahead) |
 

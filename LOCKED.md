@@ -16,7 +16,7 @@ If you are an external party reviewing PrimeFold for partnership, acquisition, a
 
 ## Headline Numbers
 
-> **PrimeFold tested 50 trading strategies across ~3,000 assets and 11 timeframes — over 3.76 million backtests with realistic per-asset transaction costs and adversarial baselines. 46 strategies are production-ready. 42 are LOCKED in v1.0. 4 are flagged experimental and excluded from public products until they earn their way in.**
+> **PrimeFold tested 50 strategies across 3,000+ assets on 7 timeframes with real transaction costs — over 5.1 million backtests with realistic per-asset transaction costs and adversarial baselines. 46 strategies are production-ready. 42 are LOCKED in v1.0. 4 are flagged experimental and excluded from public products until they earn their way in.**
 
 | Metric | v1.0 |
 |---|---|
@@ -24,19 +24,19 @@ If you are an external party reviewing PrimeFold for partnership, acquisition, a
 | Strategies production-ready | 46 |
 | **Strategies LOCKED in v1.0** | **42** |
 | Strategies experimental | 4 |
-| Assets tested | ~3,000 |
-| Timeframes | 11 |
-| Total backtests | ~3.76M |
-| Raw iron edges | 23,857 |
+| Assets tested | 3,025 |
+| Timeframes | 7 |
+| Total backtests | ~5.1M |
+| Raw iron edges | 31,611 |
 | Quality iron (n>=20, 1.5<=PF<=10) | 9,967 |
 | Tradeable iron | 5,506 |
 | Tradeable + slippage survivors | 5,009 |
 | Active (non-decayed) | 4,390 |
-| **Tier A singles** | **~817** |
+| **Tier A singles** | **1,275** |
 | **Tier A combos** (lookback=3) | **64** |
-| **Total Tier A** | **~881** |
+| **Total Tier A** | **1,339** |
 | Grade A (score at practical ceiling) | 7 |
-| Deployable specs | ~110 |
+| Deployable specs | ~120 |
 | Adversarial signal-to-noise ratio | 6-22x |
 
 ---
@@ -104,7 +104,7 @@ These strategies are excluded from customer-facing products until they earn LOCK
 - Monte Carlo permutation: vectorized sign-flip null (coin-flip v3), 10,000 simulations
 - Bootstrap: 10,000 resamples on actual trade P&L
 - Walk-forward: rolling windows, consistency threshold = 0.80
-- Deflated Sharpe Ratio: n_strategies = 50 (matches actual primitive count)
+- Deflated Sharpe Ratio: n_strategies capped at actual primitive count
 - Stress tests: parameter perturbation (+/-20%), regime exclusion, asset universe split
 - Unit tests: 21/21 passing including sanity checks (random noise fails, synthetic edge passes)
 
