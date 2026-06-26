@@ -4,6 +4,8 @@ A rigorous, multi-layered validation methodology for systematic trading strategi
 
 **This is a methodology repository.** It contains no proprietary strategy code, no edge data, and no signal implementations. Its purpose is to make PrimeFold's validation process transparent and auditable.
 
+> **v1.0 snapshot — April 2026.** The figures in this repository describe PrimeFold's v1.0 data layer at lock time: a point-in-time methodology snapshot, not current totals. A v1.1 rebuild is underway. For current scope, see [primefold.tools](https://primefold.tools).
+
 ---
 
 ## Scale
